@@ -6,7 +6,8 @@ from contextlib import contextmanager
 from functools import partial
 
 from .sysex import (
-    AMP_PARAMETERS, BASE_AMP_PARAMETERS, CABINET_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
+    AMP_PARAMETERS, BASE_AMP_PARAMETERS, CABINET_PARAMETERS, EFFECT_PAGES,
+    RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
 )
 
 
@@ -91,6 +92,18 @@ def read_cabinet_snapshot(input_name: str, output_name: str, timeout: float = 2.
     return _snapshot(input_name, output_name, timeout, "cabinet", CABINET_PARAMETERS)
 
 
+def _numeric(query, key):
+    return query(parameter_request(key), partial(parse_parameter, key=key), key)
+
+
+def _display(query, key, raw):
+    return query(
+        parameter_request(key, raw),
+        partial(parse_parameter, key=key, raw=raw),
+        f"{key} display",
+    )
+
+
 def _snapshot(input_name, output_name, timeout, section, selected):
     """Check the rig name before and after sequential parameter reads."""
     with _session(input_name, output_name, timeout) as query:
@@ -99,14 +112,10 @@ def _snapshot(input_name, output_name, timeout, section, selected):
         errors = {}
         for key in selected:
             try:
-                raw = query(parameter_request(key), partial(parse_parameter, key=key), key)
+                raw = _numeric(query, key)
                 entry = {"raw": raw, "display": None}
                 parameters[key] = entry
-                entry["display"] = query(
-                    parameter_request(key, raw),
-                    partial(parse_parameter, key=key, raw=raw),
-                    f"{key} display",
-                )
+                entry["display"] = _display(query, key, raw)
             except ReplyError as exc:
                 errors[key] = str(exc)
         if query() != name:
@@ -118,5 +127,49 @@ def _snapshot(input_name, output_name, timeout, section, selected):
             "source": "midi",
             "complete": not errors,
             "rig": {"name": name, section: parameters},
+            "errors": errors,
+        }
+
+
+def read_effect_slots(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+    """Discover module types and individual bypass states without editing the rig."""
+    with _session(input_name, output_name, timeout) as query:
+        name = query()
+        slots = {}
+        errors = {}
+        for slot in EFFECT_PAGES:
+            entry = {"type": None, "state": "unknown"}
+            slots[slot] = entry
+            key = f"{slot}.type"
+            try:
+                raw = _numeric(query, key)
+            except ReplyError as exc:
+                errors[key] = str(exc)
+                continue
+            entry["type"] = {"raw": raw, "display": None}
+            if raw == 0:
+                entry["state"] = "empty"
+                continue
+            try:
+                entry["type"]["display"] = _display(query, key, raw)
+            except ReplyError as exc:
+                errors[f"{slot}.display"] = str(exc)
+            key = f"{slot}.enabled"
+            try:
+                flag = _numeric(query, key)
+                if flag not in (0, 1):
+                    raise ReplyError(f"Unexpected module switch value: {flag}")
+                entry["state"] = "on" if flag else "off"
+            except ReplyError as exc:
+                errors[key] = str(exc)
+
+        if query() != name:
+            raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
+        if all(entry["type"] is None for entry in slots.values()):
+            raise RuntimeError(f"No effect types received. First error: {errors['A.type']}")
+        return {
+            "source": "midi",
+            "complete": not errors,
+            "rig": {"name": name, "effects": slots},
             "errors": errors,
         }

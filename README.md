@@ -117,4 +117,26 @@ speaker selection, separate from the cabinet profile name.
 
 The same partial-result rules apply as for amplifier snapshots. A disabled
 cabinet can still have stored values. Check the enabled state and compare
-available fields with Rig Manager. Hardware confirmation is pending.
+available fields with Rig Manager. All eight fields returned data on one Player Level III. Visual comparison is pending.
+
+### Discover effect slots
+
+With one dedicated Player connected and the rig stable, run:
+
+```sh
+uv run --extra midi python -m kemper_cmp effect-slots \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+Compare A, B, C, D, X, MOD, DLY and REV under `rig.effects` with Rig Manager.
+Each module reports its type ID, device-rendered type label when available,
+and individual switch state. A loaded effect can be `on` or `off` regardless
+of section bypass. Type zero means `empty` and skips the label and switch
+queries. Missing types or invalid switches yield `unknown`. Inspect `errors`
+when `complete` is false. An absent label does not discard the numeric ID.
+These are effect types, not preset names or effect settings.
+
+The [OS 11 protocol reference](docs/rig-name.md#protocol-evidence), pp. 18
+and 23 and Appendix B, defines the module pages, type (0), switch (3)
+and empty type. The command sends 10 to 26 read requests per successful
+capture. Hardware verification of effect discovery is pending.
