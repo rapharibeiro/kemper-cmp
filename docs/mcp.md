@@ -64,3 +64,18 @@ observed status. The 88 nonempty identifiers come from the
 Categories are suggestions. The catalog does not query installed firmware.
 A reported Level III unit returned Tube Bias Tremolo for ID 70, labeled
 Tremolo in the reference. Confirm actual availability with Rig Manager.
+
+## Tone design
+
+Interpret the musician's request in context. Call `list_tone_goals` to
+compare the available starting points, then `preview_rig_changes` with a
+goal, level and optional slot. For example, compare blues_lead with
+tight_rhythm for an overdrive request. Ask which matters more if the
+player wants both expressive sustain and a tight attack.
+
+The assistant chooses the goal. A deterministic planner selects settings
+and placement. Levels describe subjective intensity, not measured loudness.
+Plan one module at a time. A matching type takes priority over an empty
+slot. A bypassed module still occupies its slot. Simulation previews use
+a separate empty board. The mappings use the OS 11 MIDI list (pp. 18–23)
+and musical heuristics. Validate labels in Rig Manager before auditioning.

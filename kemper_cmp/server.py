@@ -8,7 +8,8 @@ import sys
 from threading import Lock
 
 from .catalog import get_effect_schema, list_available_effects
-from .reader import read_rig_name, read_rig_snapshot
+from .designer import demo_rig, design, list_tone_goals
+from .reader import read_effect_slots, read_rig_name, read_rig_snapshot
 from .rig import Simulator, snapshot
 
 
@@ -35,6 +36,20 @@ def register_tools(server, args):
     lock = Lock()
     server.tool()(list_available_effects)
     server.tool()(get_effect_schema)
+    server.tool()(list_tone_goals)
+
+    @server.tool()
+    def preview_rig_changes(goal: str, level: str = "balanced", slot: str | None = None) -> dict[str, object]:
+        """Preview one listed goal. Reuse a matching module or choose an empty slot.
+        Show the plan to the musician. Raw values are starting points, not display units.
+        """
+        if args.simulate:
+            rig = demo_rig()
+        else:
+            with lock:
+                rig = read_effect_slots(args.input, args.output, args.timeout)["rig"]
+        return {"source": "simulation" if args.simulate else "midi",
+                "plan": design(rig, goal, level, slot)}
 
     @server.tool()
     def get_rig_name() -> dict[str, object]:
@@ -71,7 +86,8 @@ async def check(args):
         async with ClientSession(reader, writer) as client:
             await client.initialize()
             tools = {tool.name for tool in (await client.list_tools()).tools}
-            if tools != {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema"}:
+            if tools != {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema",
+                         "list_tone_goals", "preview_rig_changes"}:
                 raise RuntimeError("Unexpected MCP tool list")
             results = []
             for name in ("get_rig_name", "get_rig_snapshot"):
