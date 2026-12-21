@@ -61,7 +61,15 @@ CABINET_PARAMETERS = {
     "low_cut": (12, 9),
     "high_cut": (12, 10),
 }
-_PARAMETERS = {**AMP_PARAMETERS, **CABINET_PARAMETERS}
+
+# OS 11 parameter list, pp. 18 and 23. Pages are not contiguous.
+EFFECT_PAGES = {"A": 50, "B": 51, "C": 52, "D": 53, "X": 56, "MOD": 58, "DLY": 60, "REV": 61}
+EFFECT_PARAMETERS = {
+    f"{slot}.{field}": (page, controller)
+    for slot, page in EFFECT_PAGES.items()
+    for field, controller in (("type", 0), ("enabled", 3))
+}
+_PARAMETERS = {**AMP_PARAMETERS, **CABINET_PARAMETERS, **EFFECT_PARAMETERS}
 
 
 def parameter_request(key: str, raw: int | None = None) -> bytes:

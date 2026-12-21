@@ -1,4 +1,4 @@
-"""Synthetic cabinet traffic only."""
+"""Synthetic frames using reported Player values for the full exchange."""
 
 import io
 import json
@@ -15,12 +15,12 @@ from kemper_cmp.sysex import parse_parameter
 class CabinetTests(unittest.TestCase):
     def test_cli_exchange(self):
         cases = [
-            ("enabled", 2, 0, "Off"),
+            ("enabled", 2, 1, "1"),
             ("high_shift", 4, 8192, "<0.0>"),
             ("low_shift", 5, 8192, "<0.0>"),
             ("character", 6, 8192, "<0.0>"),
             ("pure_cabinet", 7, 0, "0.0"),
-            ("kone_imprint", 8, 127, "Global Imprint"),
+            ("kone_imprint", 8, 127, "Use Global Imprint"),
             ("low_cut", 9, 0, "Off"),
             ("high_cut", 10, 16383, "Off"),
         ]
