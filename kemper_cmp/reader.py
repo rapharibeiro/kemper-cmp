@@ -143,7 +143,12 @@ def _read_controls(query, slot, entry, errors):
         try:
             raw = _numeric(query, key)
             values[field] = {"raw": raw, "display": None}
-            values[field]["display"] = _display(query, key, raw)
+            # Player Vintage Chorus can return a 7-bit Rate in the high byte.
+            # Only unpack aligned readings. Keep the original numeric value in JSON.
+            render_value = raw
+            if type_id == 65 and field == "rate" and raw % 128 == 0:
+                render_value = raw >> 7
+            values[field]["display"] = _display(query, key, render_value)
         except ReplyError as exc:
             errors[f"{slot}.{field}"] = str(exc)
 

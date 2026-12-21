@@ -164,11 +164,17 @@ to false. This flag describes the requested fields only. The timeout applies
 per reply. A changed or unverifiable type or switch discards that module's
 control values. Reads are sequential and cannot detect every edit.
 
-#### Rendered value mismatch
+#### Vintage Chorus Rate
 
-The Player can answer a formatting request with a different numeric value
-at the same address. One Vintage Chorus Rate capture requested 3200 and
-received 127 with text `10.0`. The reader waits for a matching reply until
-the deadline. If none arrives, it preserves the numeric reading, leaves
-`display` null and reports the mismatch in `errors`. Compare Rate with
-Rig Manager before interpreting the result. No unit conversion is assumed.
+One Player Level III reported a Rate of 3200. Requesting text for 3200
+returned an unrelated value of 127 and text `10.0`. Requesting text for
+25 returned `2.0`, matching Rig Manager.
+
+For Vintage Chorus (type 65) Rate only, the reader uses the upper seven
+bits for rendering when the lower seven bits are zero. The snapshot retains
+the original `raw` value. This rule is based on one hardware observation.
+Other settings and firmware versions still need verification.
+
+The reader checks the reply against the value sent for rendering. If only
+mismatched replies arrive before the deadline, it keeps the numeric reading,
+leaves `display` null and reports the mismatch in `errors`.
