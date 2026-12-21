@@ -1,4 +1,4 @@
-"""Local read-only MCP server and end-to-end stdio check."""
+"""Local MCP server and end-to-end stdio check."""
 
 import argparse
 import asyncio
@@ -7,6 +7,7 @@ import math
 import sys
 from threading import Lock
 
+from .audition import Audition
 from .catalog import get_effect_schema, list_available_effects
 from .designer import demo_rig, design, list_tone_goals
 from .reader import read_effect_slots, read_rig_name, read_rig_snapshot
@@ -20,7 +21,11 @@ def parse_options(argv=None):
     parser.add_argument("--timeout", type=float, default=1.0, help="Seconds per MIDI reply")
     parser.add_argument("--simulate", action="store_true", help="Use fictional data only")
     parser.add_argument("--check", action="store_true", help="Run a client check and exit")
+    parser.add_argument("--allow-audition", action="store_true",
+                        help="Enable temporary edits with local macOS approval")
     args = parser.parse_args(argv)
+    if args.allow_audition and (args.simulate or args.check or sys.platform != "darwin"):
+        parser.error("Audition requires a live macOS server without --check or --simulate")
     if args.simulate:
         if args.input is not None or args.output is not None:
             parser.error("Simulation cannot use MIDI ports")
@@ -34,6 +39,20 @@ def parse_options(argv=None):
 def register_tools(server, args):
     """Bind the transport at startup. No tool accepts device names or MIDI data."""
     lock = Lock()
+    audition = Audition(args) if args.allow_audition else None
+    if audition:
+        @server.tool()
+        def apply_rig_changes(preview_id: str) -> dict[str, object]:
+            """Request local approval to audition the latest preview. Never store."""
+            with lock:
+                return audition.apply(preview_id)
+
+        @server.tool()
+        def restore_rig_snapshot() -> dict[str, object]:
+            """Request local approval to undo the last temporary slot edit only."""
+            with lock:
+                return audition.restore()
+
     server.tool()(list_available_effects)
     server.tool()(get_effect_schema)
     server.tool()(list_tone_goals)
@@ -43,13 +62,15 @@ def register_tools(server, args):
         """Preview one listed goal. Reuse a matching module or choose an empty slot.
         Show the plan to the musician. Raw values are starting points, not display units.
         """
-        if args.simulate:
-            rig = demo_rig()
-        else:
-            with lock:
-                rig = read_effect_slots(args.input, args.output, args.timeout)["rig"]
-        return {"source": "simulation" if args.simulate else "midi",
-                "plan": design(rig, goal, level, slot)}
+        with lock:
+            rig = demo_rig() if args.simulate else read_effect_slots(
+                args.input, args.output, args.timeout
+            )["rig"]
+            plan = design(rig, goal, level, slot)
+            result = {"source": "simulation" if args.simulate else "midi", "plan": plan}
+            if audition:
+                result["preview_id"] = audition.stage(plan)
+            return result
 
     @server.tool()
     def get_rig_name() -> dict[str, object]:
