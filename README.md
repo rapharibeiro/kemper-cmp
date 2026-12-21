@@ -1,2 +1,47 @@
 # kemper-cmp
-An MCP server for AI-assisted Kemper Profiler rig management, tone optimization and real-time MIDI control.
+
+This project aims to connect AI assistants to the Kemper Profiler Player
+Level III on macOS through the Model Context Protocol (MCP).
+
+The current CLI generates simulated rig snapshots and lists MIDI ports.
+It does not yet run an MCP server, read rigs over SysEx, or change device settings.
+
+## Try the simulator offline
+
+With uv and Python 3.12 or later installed, run these commands from the
+repository root. No hardware or third-party Python packages are required.
+
+```sh
+uv run --no-sync python -m kemper_cmp simulate
+uv run --no-sync python -m unittest discover -s tests -v
+```
+
+The JSON output includes `"source": "simulation"`. The rig name, gain,
+and eight effect states are sample values. The simulator supplies rig data
+directly without emulating MIDI messages.
+
+## Check USB MIDI connectivity
+
+With access to PyPI, run the following command from the repository root.
+
+```sh
+uv run --extra midi python -m kemper_cmp ports
+```
+
+1. Record the list with the Player disconnected.
+2. Connect the Player to your Mac via USB-B and run the command again with Rig Manager closed.
+3. Open Rig Manager, repeat the command, and compare the names in `inputs` and `outputs`.
+
+The command lists endpoints without sending MIDI messages. Empty lists mean
+the backend found no ports. If initialization fails, the command reports
+an error and exits with status 1.
+
+Visible ports alone do not establish whether SysEx works while Rig Manager
+is running. The next hardware test will compare the active rig name
+retrieved over SysEx with the name shown in Rig Manager.
+
+## Contributing
+
+Use English for all project contributions. See [AGENTS.md](AGENTS.md)
+for the language convention. To run the tests with pytest, use
+`uv run --extra test python -m pytest -q`.
