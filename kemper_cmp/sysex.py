@@ -23,7 +23,7 @@ def parse_rig_name(data: bytes) -> str | None:
 
 
 # OS 11 parameter list, p. 17. Values are page and controller, in decimal.
-AMP_PARAMETERS = {
+BASE_AMP_PARAMETERS = {
     "gain": (10, 4),
     "bass": (11, 4),
     "middle": (11, 5),
@@ -32,6 +32,21 @@ AMP_PARAMETERS = {
     "definition": (10, 6),
     "clarity": (10, 7),
     "compressor": (10, 10),
+}
+
+
+AMP_PARAMETERS = {
+    **BASE_AMP_PARAMETERS,
+    "power_sagging": (10, 8),
+    "pick": (10, 9),
+    "tube_shape": (10, 11),
+    "tube_bias": (10, 12),
+    "direct_mix": (10, 15),
+    "clean_compensation": (10, 5),
+    "amp_volume": (10, 3),
+    "bright_cap_intensity": (10, 21),
+    "eq_position": (11, 8),
+    "amp_model": (10, 0),
 }
 
 

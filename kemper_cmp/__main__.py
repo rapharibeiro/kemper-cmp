@@ -17,6 +17,11 @@ def main(argv: list[str] | None = None) -> int:
         read.add_argument("--input", required=True, help="Exact MIDI input name")
         read.add_argument("--output", required=True, help="Exact MIDI output name")
         read.add_argument("--timeout", type=float, default=2.0, help="Seconds per reply (0, 30]")
+        if command == "amp-snapshot":
+            read.add_argument(
+                "--extended", action="store_true",
+                help="Read 18 amp and EQ parameters instead of the standard eight",
+            )
     args = parser.parse_args(argv)
     try:
         if args.command == "simulate":
@@ -24,7 +29,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "ports":
             result = list_ports()
         elif args.command == "amp-snapshot":
-            result = read_amp_snapshot(args.input, args.output, args.timeout)
+            result = read_amp_snapshot(
+                args.input, args.output, args.timeout, extended=args.extended
+            )
         else:
             name = read_rig_name(args.input, args.output, args.timeout)
             result = {"source": "midi", "rig": {"name": name}}

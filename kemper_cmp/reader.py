@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from functools import partial
 
 from .sysex import (
-    AMP_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
+    AMP_PARAMETERS, BASE_AMP_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
 )
 
 
@@ -80,13 +80,16 @@ def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> st
         return query()
 
 
-def read_amp_snapshot(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+def read_amp_snapshot(
+    input_name: str, output_name: str, timeout: float = 2.0, *, extended: bool = False
+) -> dict:
     """Check the rig name before and after sequential parameter reads."""
     with _session(input_name, output_name, timeout) as query:
         name = query()
         parameters = {}
         errors = {}
-        for key in AMP_PARAMETERS:
+        selected = AMP_PARAMETERS if extended else BASE_AMP_PARAMETERS
+        for key in selected:
             try:
                 raw = query(parameter_request(key), partial(parse_parameter, key=key), key)
                 entry = {"raw": raw, "display": None}
