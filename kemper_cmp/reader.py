@@ -9,13 +9,22 @@ from .sysex import RIG_NAME_REQUEST, parse_rig_name
 def _wait_for_name(port, timeout: float) -> str:
     deadline = time.monotonic() + timeout
     last_error = None
+    sysex_count = 0
+    headers = []
     while (remaining := deadline - time.monotonic()) > 0:
         message = port.poll()
         if message is None:
             time.sleep(min(remaining, 0.005))
         elif message.type == "sysex":
+            data = bytes(message.data)
+            sysex_count += 1
+            # Show only the Kemper header through the function, never the name.
+            if data.startswith(bytes.fromhex("00 20 33")) and len(headers) < 4:
+                header = data[:6].hex(" ").upper()
+                if header not in headers:
+                    headers.append(header)
             try:
-                name = parse_rig_name(bytes(message.data))
+                name = parse_rig_name(data)
             except ValueError as exc:
                 last_error = str(exc)
                 continue
@@ -24,7 +33,10 @@ def _wait_for_name(port, timeout: float) -> str:
 
     if last_error:
         raise RuntimeError(f"Invalid rig name reply: {last_error}")
-    raise RuntimeError("Timed out waiting for the rig name. Check both MIDI ports.")
+    detail = f"Received {sysex_count} SysEx messages."
+    if headers:
+        detail += " Kemper headers: " + ", ".join(headers)
+    raise RuntimeError(f"Timed out waiting for the rig name. {detail}")
 
 
 def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> str:
