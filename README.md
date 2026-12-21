@@ -52,3 +52,31 @@ for the language convention. To run the tests with pytest, use
 
 See the [agent directory](.codex/agents/README.md) for engineering and
 tone analysis roles, example prompts, and handoffs.
+
+### Read the amplifier and EQ
+
+With one dedicated Player connected, follow the [USB precautions](docs/rig-name.md)
+and use the exact port names reported by `ports`. For example:
+
+```sh
+uv run --extra midi python -m kemper_cmp amp-snapshot \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+Keep the rig and controls stable. The command reads Gain, Bass, Middle,
+Treble, Presence, Definition, Clarity and the amplifier Compressor.
+It does not read a compressor in an effect slot. Compare each display
+string with Rig Manager. Numeric reads and rendering still need Player testing.
+
+Each entry has a 14-bit `raw` integer and the device's `display` string.
+A missing display leaves the integer intact. Missing numeric values are
+omitted. Partial results exit successfully with `complete: false` and
+per-parameter errors. Check this flag before using the data.
+No numeric replies or different starting and ending rig names cause failure.
+The check cannot detect identical names or edits within a rig.
+
+The timeout applies per reply (up to 18 requests). See the
+[protocol reference](docs/rig-name.md#protocol-evidence), OS 11 parameter
+list p. 17, single parameter request p. 36 and rendered string p. 39.
+The CLI sends only read requests (43, 41 and 7C hex). Rendering passes
+the measured value back to the device for formatting without applying it.

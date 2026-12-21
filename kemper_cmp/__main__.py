@@ -3,7 +3,7 @@ import json
 import sys
 
 from .ports import list_ports
-from .reader import read_rig_name
+from .reader import read_amp_snapshot, read_rig_name
 from .rig import Simulator, snapshot
 
 
@@ -12,16 +12,19 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("simulate", help="Print a fictional rig snapshot")
     commands.add_parser("ports", help="List MIDI endpoints")
-    read = commands.add_parser("rig-name", help="Query one directly connected Player")
-    read.add_argument("--input", required=True, help="Exact MIDI input name")
-    read.add_argument("--output", required=True, help="Exact MIDI output name")
-    read.add_argument("--timeout", type=float, default=2.0, help="Reply wait in seconds (0, 30]")
+    for command in ("rig-name", "amp-snapshot"):
+        read = commands.add_parser(command, help="Query one directly connected Player")
+        read.add_argument("--input", required=True, help="Exact MIDI input name")
+        read.add_argument("--output", required=True, help="Exact MIDI output name")
+        read.add_argument("--timeout", type=float, default=2.0, help="Seconds per reply (0, 30]")
     args = parser.parse_args(argv)
     try:
         if args.command == "simulate":
             result = snapshot(Simulator())
         elif args.command == "ports":
             result = list_ports()
+        elif args.command == "amp-snapshot":
+            result = read_amp_snapshot(args.input, args.output, args.timeout)
         else:
             name = read_rig_name(args.input, args.output, args.timeout)
             result = {"source": "midi", "rig": {"name": name}}

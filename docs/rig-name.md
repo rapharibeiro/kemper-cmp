@@ -1,7 +1,7 @@
 # Active rig name over USB MIDI
 
 Experimental, read-only operation for a directly connected Kemper Profiler
-Player Level III. Tests use synthetic data. Player support and simultaneous
+Player Level III. Tests use synthetic data. One Player Level III user confirmed rig-name changes with Rig Manager open. Broader Player support and simultaneous
 operation with Rig Manager remain unverified.
 
 ## Protocol evidence
