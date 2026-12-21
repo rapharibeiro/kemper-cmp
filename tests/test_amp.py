@@ -82,8 +82,7 @@ class AmpTests(unittest.TestCase):
             read_amp_snapshot("In", "Out")
 
     def test_extended_cli_regression(self):
-        # Synthetic frames. First eight pairs reproduce a user-reported capture.
-        # The remaining values exercise formatting, not hardware calibration.
+        # Synthetic frames. All 18 raw/display pairs reproduce a reported Player capture.
         cases = [
             ("gain", "0a04", 11701, "7.1"),
             ("bass", "0b04", 8192, "<0.0>"),
@@ -95,14 +94,14 @@ class AmpTests(unittest.TestCase):
             ("compressor", "0a0a", 0, "0.0"),
             ("power_sagging", "0a08", 0, "0.0"),
             ("pick", "0a09", 8192, "<0.0>"),
-            ("tube_shape", "0a0b", 5406, "3.3"),
+            ("tube_shape", "0a0b", 5376, "3.3"),
             ("tube_bias", "0a0c", 0, "0.0"),
             ("direct_mix", "0a0f", 0, "0.0"),
             ("clean_compensation", "0a05", 16383, "10.0"),
-            ("amp_volume", "0a03", 9000, "2.9 dB"),
+            ("amp_volume", "0a03", 10175, " 2.9 dB"),
             ("bright_cap_intensity", "0a15", 16383, "10.0"),
-            ("eq_position", "0b08", 1, "Post"),
-            ("amp_model", "0a00", 0, "Kemper Generic"),
+            ("eq_position", "0b08", 0, "Post"),
+            ("amp_model", "0a00", 1, "Kemper Generic"),
         ]
         mido = MagicMock()
         backend = mido.Backend.return_value

@@ -1,4 +1,4 @@
-"""Kemper rig and amp queries. Mido owns the F0 and F7 framing bytes."""
+"""Kemper rig, amp and cabinet queries. Mido owns the F0 and F7 framing bytes."""
 
 # See docs/rig-name.md for the product ID discrepancy in the OS 11 manual.
 _HEADER = bytes.fromhex("00 20 33 02 7F")
@@ -50,9 +50,23 @@ AMP_PARAMETERS = {
 }
 
 
+# OS 11 parameter list, p. 18. Cabinet address page 0x0C.
+CABINET_PARAMETERS = {
+    "enabled": (12, 2),
+    "high_shift": (12, 4),
+    "low_shift": (12, 5),
+    "character": (12, 6),
+    "pure_cabinet": (12, 7),
+    "kone_imprint": (12, 8),
+    "low_cut": (12, 9),
+    "high_cut": (12, 10),
+}
+_PARAMETERS = {**AMP_PARAMETERS, **CABINET_PARAMETERS}
+
+
 def parameter_request(key: str, raw: int | None = None) -> bytes:
     """Request the current value, or its device-rendered text when supplied."""
-    address = bytes(AMP_PARAMETERS[key])
+    address = bytes(_PARAMETERS[key])
     if raw is None:
         return _HEADER + b"\x41\x00" + address
     if not 0 <= raw <= 16383:

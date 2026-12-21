@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from functools import partial
 
 from .sysex import (
-    AMP_PARAMETERS, BASE_AMP_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
+    AMP_PARAMETERS, BASE_AMP_PARAMETERS, CABINET_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
 )
 
 
@@ -83,12 +83,20 @@ def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> st
 def read_amp_snapshot(
     input_name: str, output_name: str, timeout: float = 2.0, *, extended: bool = False
 ) -> dict:
+    selected = AMP_PARAMETERS if extended else BASE_AMP_PARAMETERS
+    return _snapshot(input_name, output_name, timeout, "amp", selected)
+
+
+def read_cabinet_snapshot(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+    return _snapshot(input_name, output_name, timeout, "cabinet", CABINET_PARAMETERS)
+
+
+def _snapshot(input_name, output_name, timeout, section, selected):
     """Check the rig name before and after sequential parameter reads."""
     with _session(input_name, output_name, timeout) as query:
         name = query()
         parameters = {}
         errors = {}
-        selected = AMP_PARAMETERS if extended else BASE_AMP_PARAMETERS
         for key in selected:
             try:
                 raw = query(parameter_request(key), partial(parse_parameter, key=key), key)
@@ -104,10 +112,11 @@ def read_amp_snapshot(
         if query() != name:
             raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
         if not parameters:
-            raise RuntimeError(f"No amp values received. First error: {errors['gain']}")
+            first = next(iter(errors.values()))
+            raise RuntimeError(f"No {section} values received. First error: {first}")
         return {
             "source": "midi",
             "complete": not errors,
-            "rig": {"name": name, "amp": parameters},
+            "rig": {"name": name, section: parameters},
             "errors": errors,
         }
