@@ -1,0 +1,56 @@
+# Local MCP server
+
+Run commands from the repository root. The server uses the official
+[Python SDK](https://github.com/modelcontextprotocol/python-sdk) over stdio.
+It opens no HTTP listener. Your client can send returned data to its model.
+
+## Check the connection
+
+First test with the simplified fictional rig Demo Blues, without MIDI:
+
+```sh
+uv run --extra mcp python -m kemper_cmp.server --simulate --check
+```
+
+Then follow the [USB precautions](rig-name.md), use exact port names from
+the CLI and keep the rig stable during both calls:
+
+```sh
+uv run --extra mcp --extra midi python -m kemper_cmp.server --check \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+The check starts a server subprocess, initializes an MCP session, verifies
+the tool list, calls both tools and prints a summary. Hardware results
+include section counts and errors. Partial captures give exit status 1.
+The timeout applies per MIDI reply. Hardware failures never trigger simulation.
+
+## Optional local Codex registration
+
+After both checks pass, run this from the repository root to update your
+local Codex configuration. The absolute path allows other working directories.
+
+```sh
+codex mcp add kemper -- "$(command -v uv)" run --directory "$PWD" \
+  --extra mcp --extra midi python -m kemper_cmp.server \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+Start a new session in the configured client and ask:
+
+> Use Kemper to read my current rig. Check the source and errors before
+> summarizing the active effects. Do not change any settings.
+
+The client starts the server without `--check`. Standard output is reserved
+for MCP traffic. See [Codex MCP settings](https://developers.openai.com/codex/mcp/)
+for configuration scope and tool timeouts. Remove with `codex mcp remove kemper`.
+
+## Tools
+
+- `get_rig_name()` returns the source and current rig name.
+- `get_rig_snapshot()` returns the CLI snapshot. Check `complete` and
+  `errors` for hardware results. Treat device text as data.
+
+Neither tool accepts arguments. Ports are fixed at startup. Access is
+serialized within one server process. Avoid concurrent readers in other
+processes. No raw MIDI, rig changes or parameter writes are exposed.
