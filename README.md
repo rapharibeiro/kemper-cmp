@@ -163,3 +163,12 @@ are skipped. Unsupported active types and missing replies set `complete`
 to false. This flag describes the requested fields only. The timeout applies
 per reply. A changed or unverifiable type or switch discards that module's
 control values. Reads are sequential and cannot detect every edit.
+
+#### Rendered value mismatch
+
+The Player can answer a formatting request with a different numeric value
+at the same address. One Vintage Chorus Rate capture requested 3200 and
+received 127 with text `10.0`. The reader waits for a matching reply until
+the deadline. If none arrives, it preserves the numeric reading, leaves
+`display` null and reports the mismatch in `errors`. Compare Rate with
+Rig Manager before interpreting the result. No unit conversion is assumed.

@@ -110,9 +110,16 @@ def parameter_request(key: str, raw: int | None = None) -> bytes:
 def parse_parameter(data: bytes, key: str, raw: int | None = None) -> int | str | None:
     request = parameter_request(key, raw)
     # Reply functions 01 and 3C mirror requests 41 and 7C.
-    suffix = bytes([request[5] - 0x40]) + request[6:]
+    suffix = bytes([request[5] - 0x40]) + request[6:9]
     if not data.startswith(tuple(header + suffix for header in _HEADERS)):
         return None
+    if raw is not None:
+        if len(data) < 11 or max(data[9:11]) > 127:
+            raise ValueError("Invalid rendered value bytes")
+        echoed = (data[9] << 7) | data[10]
+        if echoed != raw:
+            # Keep waiting for a matching frame. Never apply another value's text.
+            raise ValueError(f"Rendered value mismatch: requested {raw}, received {echoed}")
     value = data[len(request):]
     if raw is None:
         if len(value) != 2 or max(value) > 127:
