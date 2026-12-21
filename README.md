@@ -202,3 +202,8 @@ Other settings and firmware versions still need verification.
 The reader checks the reply against the value sent for rendering. If only
 mismatched replies arrive before the deadline, it keeps the numeric reading,
 leaves `display` null and reports the mismatch in `errors`.
+
+## Effect design
+
+The [MCP guide](docs/mcp.md) covers catalog search, tone previews and
+explicitly enabled experimental macOS auditions. Start with read-only previews.

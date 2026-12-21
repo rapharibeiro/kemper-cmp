@@ -72,6 +72,9 @@ EFFECT_PARAMETERS = {
 # Selected controls from the OS 11 parameter list, pp. 18-23.
 # Controller numbers are reused across algorithms. Include the type in each key.
 EFFECT_CONTROLS = {
+    32: {"drive": 16, "tone": 17, "definition": 21, "slim_down": 23},
+    33: {"drive": 16, "tone": 17},
+    49: {"intensity": 18, "attack": 19, "squash": 33},
     98: {  # Studio Equalizer
         "low_gain": 42, "low_frequency": 43, "high_gain": 44, "high_frequency": 45,
         "mid_1_gain": 46, "mid_1_frequency": 47, "mid_1_q": 48,

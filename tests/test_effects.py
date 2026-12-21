@@ -123,7 +123,7 @@ class EffectTests(unittest.TestCase):
         query.side_effect = [
             "Rig", 65, "Vintage Chorus", 1, 42, ReplyError("text"), 2, "2", 3, "3", 65, 1,
             65, "Vintage Chorus", 1, *([1, "1"] * 3), 147,
-            49, "Compressor", 1, *([0] * 5), "Rig",
+            132, "Analog Octaver", 1, *([0] * 5), "Rig",
         ]
         result = read_effect_slots("In", "Out", parameters=True)
         self.assertFalse(result["complete"])
