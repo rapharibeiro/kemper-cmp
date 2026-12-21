@@ -13,6 +13,7 @@ from .designer import demo_rig, design, list_tone_goals
 from .preview import preview
 from .reader import read_effect_slots, read_rig_name, read_rig_snapshot
 from .rig import Simulator, snapshot
+from .workflow import CATALOG_TOOLS, register_workflow
 
 
 def parse_options(argv=None):
@@ -24,7 +25,11 @@ def parse_options(argv=None):
     parser.add_argument("--check", action="store_true", help="Run a client check and exit")
     parser.add_argument("--allow-audition", action="store_true",
                         help="Enable temporary edits with local macOS approval")
+    parser.add_argument("--allow-controlled", action="store_true",
+                        help="Opt into locally approved multi-control changes")
     args = parser.parse_args(argv)
+    if args.allow_controlled and (args.allow_audition or args.simulate or args.check or sys.platform != "darwin"):
+        parser.error("Controlled mode requires a dedicated live macOS server")
     if args.allow_audition and (args.simulate or args.check or sys.platform != "darwin"):
         parser.error("Audition requires a live macOS server without --check or --simulate")
     if args.simulate:
@@ -40,6 +45,7 @@ def parse_options(argv=None):
 def register_tools(server, args):
     """Bind the transport at startup. No tool accepts device names or MIDI data."""
     lock = Lock()
+    batch = None if args.simulate else register_workflow(server, args, lock)
     audition = Audition(args) if args.allow_audition else None
     if audition:
         @server.tool()
@@ -64,6 +70,8 @@ def register_tools(server, args):
         Show the plan to the musician. Raw values are starting points, not display units.
         """
         with lock:
+            if batch:
+                batch.pending.clear()
             rig = demo_rig() if args.simulate else read_effect_slots(
                 args.input, args.output, args.timeout
             )["rig"]
@@ -82,6 +90,8 @@ def register_tools(server, args):
         "DLY":{"parameters":{"mix":"16%"}}}}. Check errors and approximate values.
         """
         with lock:
+            if batch:
+                batch.pending.clear()
             if audition:
                 audition.pending = None
             return preview(changes, args)
@@ -121,8 +131,11 @@ async def check(args):
         async with ClientSession(reader, writer) as client:
             await client.initialize()
             tools = {tool.name for tool in (await client.list_tools()).tools}
-            if tools != {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema",
-                         "list_tone_goals", "preview_rig_changes", "preview_custom_rig"}:
+            expected = {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema",
+                         "list_tone_goals", "preview_rig_changes", "preview_custom_rig"}
+            if not args.simulate:
+                expected.update(CATALOG_TOOLS)
+            if tools != expected:
                 raise RuntimeError("Unexpected MCP tool list")
             results = []
             for name in ("get_rig_name", "get_rig_snapshot"):
