@@ -32,7 +32,8 @@ class AmpTests(unittest.TestCase):
     def test_render_requires_matching_value_and_terminator(self):
         data = bytes.fromhex("00 20 33 00 00 3c 00 0b 04 40 00") + b"<0.0>\0"
         self.assertEqual(parse_parameter(data, "bass", 8192), "<0.0>")
-        self.assertIsNone(parse_parameter(data, "bass", 8191))
+        with self.assertRaisesRegex(ValueError, "requested 8191, received 8192"):
+            parse_parameter(data, "bass", 8191)
         with self.assertRaises(ValueError):
             parse_parameter(data[:-1], "bass", 8192)
 
