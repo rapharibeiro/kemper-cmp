@@ -17,6 +17,11 @@ def main(argv: list[str] | None = None) -> int:
         read.add_argument("--input", required=True, help="Exact MIDI input name")
         read.add_argument("--output", required=True, help="Exact MIDI output name")
         read.add_argument("--timeout", type=float, default=2.0, help="Seconds per reply (0, 30]")
+        if command == "effect-slots":
+            read.add_argument(
+                "--parameters", action="store_true",
+                help="Read selected controls for supported active effects",
+            )
         if command == "amp-snapshot":
             read.add_argument(
                 "--extended", action="store_true",
@@ -29,7 +34,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "ports":
             result = list_ports()
         elif args.command == "effect-slots":
-            result = read_effect_slots(args.input, args.output, args.timeout)
+            result = read_effect_slots(
+                args.input, args.output, args.timeout, parameters=args.parameters
+            )
         elif args.command == "cabinet-snapshot":
             result = read_cabinet_snapshot(args.input, args.output, args.timeout)
         elif args.command == "amp-snapshot":

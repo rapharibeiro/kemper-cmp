@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from functools import partial
 
 from .sysex import (
-    AMP_PARAMETERS, BASE_AMP_PARAMETERS, CABINET_PARAMETERS, EFFECT_PAGES,
+    AMP_PARAMETERS, BASE_AMP_PARAMETERS, CABINET_PARAMETERS, EFFECT_CONTROLS, EFFECT_PAGES,
     RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
 )
 
@@ -131,7 +131,35 @@ def _snapshot(input_name, output_name, timeout, section, selected):
         }
 
 
-def read_effect_slots(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+def _read_controls(query, slot, entry, errors):
+    type_id = entry["type"]["raw"]
+    controls = EFFECT_CONTROLS.get(type_id)
+    if controls is None:
+        errors[f"{slot}.parameters"] = f"Unsupported effect type {type_id}"
+        return
+    values = {}
+    for field in controls:
+        key = f"{slot}.{type_id}.{field}"
+        try:
+            raw = _numeric(query, key)
+            values[field] = {"raw": raw, "display": None}
+            values[field]["display"] = _display(query, key, raw)
+        except ReplyError as exc:
+            errors[f"{slot}.{field}"] = str(exc)
+
+    try:
+        if _numeric(query, f"{slot}.type") != type_id or _numeric(query, f"{slot}.enabled") != 1:
+            raise ReplyError("Effect type or switch changed during capture")
+    except ReplyError as exc:
+        errors[f"{slot}.parameters"] = f"Discarded unverified controls: {exc}"
+        entry["state"] = "unknown"
+        return
+    entry["parameters"] = values
+
+
+def read_effect_slots(
+    input_name: str, output_name: str, timeout: float = 2.0, *, parameters: bool = False
+) -> dict:
     """Discover module types and individual bypass states without editing the rig."""
     with _session(input_name, output_name, timeout) as query:
         name = query()
@@ -162,6 +190,9 @@ def read_effect_slots(input_name: str, output_name: str, timeout: float = 2.0) -
                 entry["state"] = "on" if flag else "off"
             except ReplyError as exc:
                 errors[key] = str(exc)
+
+            if parameters and entry["state"] == "on":
+                _read_controls(query, slot, entry, errors)
 
         if query() != name:
             raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
