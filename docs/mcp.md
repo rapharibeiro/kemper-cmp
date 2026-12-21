@@ -4,6 +4,9 @@ Run commands from the repository root. The server uses the official
 [Python SDK](https://github.com/modelcontextprotocol/python-sdk) over stdio.
 It opens no HTTP listener. Your client can send returned data to its model.
 
+See [local rig history and controlled edits](recovery.md) for capture, search,
+optional macOS approval and recovery limits. MIDI writes are disabled by default.
+
 ## Check the connection
 
 First test with the simplified fictional rig Demo Blues, without MIDI:

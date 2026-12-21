@@ -6,6 +6,9 @@ Level III on macOS through the Model Context Protocol (MCP).
 The read-only CLI lists MIDI ports, simulates data offline and queries
 the active rig over USB MIDI. An optional [MCP server](docs/mcp.md) exposes read-only rig and catalog tools.
 
+See [local rig history and controlled edits](docs/recovery.md) for capture, search,
+optional macOS approval and recovery limits. MIDI writes are disabled by default.
+
 ## Capture the active rig
 
 Use one directly connected Player and the exact names from `ports`.
