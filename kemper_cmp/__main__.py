@@ -3,15 +3,28 @@ import json
 import sys
 
 from .ports import list_ports
+from .reader import read_rig_name
 from .rig import Simulator, snapshot
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only Kemper diagnostics")
-    parser.add_argument("command", choices=["simulate", "ports"])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("simulate", help="Print a fictional rig snapshot")
+    commands.add_parser("ports", help="List MIDI endpoints")
+    read = commands.add_parser("rig-name", help="Query one directly connected Player")
+    read.add_argument("--input", required=True, help="Exact MIDI input name")
+    read.add_argument("--output", required=True, help="Exact MIDI output name")
+    read.add_argument("--timeout", type=float, default=2.0, help="Reply wait in seconds (0, 30]")
     args = parser.parse_args(argv)
     try:
-        result = snapshot(Simulator()) if args.command == "simulate" else list_ports()
+        if args.command == "simulate":
+            result = snapshot(Simulator())
+        elif args.command == "ports":
+            result = list_ports()
+        else:
+            name = read_rig_name(args.input, args.output, args.timeout)
+            result = {"source": "midi", "rig": {"name": name}}
     except RuntimeError as exc:
         print(exc, file=sys.stderr)
         return 1

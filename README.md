@@ -3,8 +3,9 @@
 This project aims to connect AI assistants to the Kemper Profiler Player
 Level III on macOS through the Model Context Protocol (MCP).
 
-The current CLI generates simulated rig snapshots and lists MIDI ports.
-It does not yet run an MCP server, read rigs over SysEx, or change device settings.
+The CLI simulates rig snapshots, lists MIDI ports, and can request the
+active rig name over SysEx (experimental). Hardware validation is pending.
+The CLI does not run an MCP server or change device settings.
 
 ## Try the simulator offline
 
@@ -37,8 +38,9 @@ the backend found no ports. If initialization fails, the command reports
 an error and exits with status 1.
 
 Visible ports alone do not establish whether SysEx works while Rig Manager
-is running. The next hardware test will compare the active rig name
-retrieved over SysEx with the name shown in Rig Manager.
+is running. Use the [rig-name hardware checklist](docs/rig-name.md)
+to test one directly connected Player with explicit port names.
+The request uses an omni device ID. Do not use a shared output.
 
 ## Contributing
 
