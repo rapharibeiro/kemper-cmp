@@ -35,7 +35,7 @@ class ServerTests(unittest.TestCase):
         tools = Registry()
         register_tools(tools, parse_options(["--simulate"]))
         self.assertEqual(set(tools), {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema",
-                         "list_tone_goals", "preview_rig_changes"})
+                         "list_tone_goals", "preview_rig_changes", "preview_custom_rig"})
         for tool in (tools["get_rig_name"], tools["get_rig_snapshot"]):
             self.assertEqual(tool()["source"], "simulation")
         name.assert_not_called()
@@ -83,3 +83,17 @@ class AuditionPolicyTests(unittest.TestCase):
         for flags in (["--simulate"], PORTS + ["--check"]):
             with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 parse_options(flags + ["--allow-audition"])
+
+    @patch("kemper_cmp.server.sys.platform", "darwin")
+    @patch("kemper_cmp.server.preview", return_value={"source": "midi"})
+    @patch("kemper_cmp.server.read_effect_slots")
+    def test_custom_preview_invalidates_old_audition(self, read, custom):
+        from kemper_cmp.designer import demo_rig
+        read.return_value = {"rig": demo_rig()}
+        tools = Registry()
+        register_tools(tools, parse_options(PORTS + ["--allow-audition"]))
+        token = tools["preview_rig_changes"]("blues_lead")["preview_id"]
+        result = tools["preview_custom_rig"]({"amp": {"gain": "5.5"}})
+        self.assertNotIn("preview_id", result)
+        with self.assertRaisesRegex(RuntimeError, "expired"):
+            tools["apply_rig_changes"](token)

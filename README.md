@@ -207,3 +207,9 @@ leaves `display` null and reports the mismatch in `errors`.
 
 The [MCP guide](docs/mcp.md) covers catalog search, tone previews and
 explicitly enabled experimental macOS auditions. Start with read-only previews.
+
+### Custom rig preview
+
+Use [preview_custom_rig](docs/mcp.md#custom-rig-comparison-read-only)
+to compare custom amp, cabinet and effect settings with a connected rig.
+It is read-only, including when optional single-effect auditions are enabled.
