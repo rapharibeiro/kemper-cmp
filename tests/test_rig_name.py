@@ -24,6 +24,11 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(frame.hex(), "f0002033027f43000001f7")
         self.assertEqual(parse_rig_name(PREFIX + b"Hello\0"), "Hello")
 
+    def test_observed_return_header(self):
+        prefix = bytes.fromhex("00 20 33 00 00 03 00 00 01")
+        self.assertEqual(parse_rig_name(prefix + b"Lead\0"), "Lead")
+        self.assertIsNone(parse_rig_name(prefix[:-1] + b"\x02Other\0"))
+
     def test_wrong_header_function_instance_or_address_is_ignored(self):
         for index in range(len(PREFIX)):
             data = bytearray(PREFIX + b"Other\0")
@@ -98,6 +103,21 @@ class TransportTests(unittest.TestCase):
             self.assertIn(error, err)
         self.assertEqual(self.backend.open_input.return_value.__exit__.call_count, 2)
         self.assertEqual(self.backend.open_output.return_value.__exit__.call_count, 2)
+
+    def test_timeout_reports_headers_without_rig_data(self):
+        self.incoming.poll.return_value = SimpleNamespace(
+            type="sysex", data=bytes.fromhex("00 20 33 02 01 03 00 00 01") + b"Private\0"
+        )
+        with patch("kemper_cmp.reader.time.monotonic", side_effect=[0, 1, 2]):
+            code, out, err = self.run_cli()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("00 20 33 02 01 03", err)
+        self.assertNotIn("50 72", err)
+
+    def test_no_sysex_received(self):
+        self.incoming.poll.return_value = None
+        with patch("kemper_cmp.reader.time.monotonic", side_effect=[0, 1, 2]):
+            self.assertIn("Received 0 SysEx", self.run_cli()[2])
 
     def test_missing_dependency_never_simulates(self):
         with patch.dict("sys.modules", {"mido": None}):

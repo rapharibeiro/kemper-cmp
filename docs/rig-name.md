@@ -16,13 +16,18 @@ Kemper describes a subset of controllers on the Player.
 | Request | `F0 00 20 33 02 7F 43 00 00 01 F7` |
 | Expected reply | `F0 00 20 33 02 7F 03 00 00 01 <name> 00 F7` |
 
+A [community capture, post 13](https://forum.kemper-amps.com/forum/thread/62854-profiler-midi-documentation-information-missing-on-string-parameter-addresses/)
+shows the same request returning a different prefix. The reader also accepts
+`00 20 33 00 00 03 00 00 01` before the name. This evidence is not
+Player-specific. The outgoing request is unchanged.
+
 Table 4 shows product byte 00. This implementation follows the specific
 rig-name examples using 02. The device ID 7F is omni on the selected
 output. Use a dedicated connection to a single Player. Avoid shared MIDI
 routes, virtual buses and MIDI thru. The CLI cannot verify physical wiring.
 It never scans outputs by sending requests. Only the request row is sent.
 
-Mido handles F0 and F7. The parser requires the illustrated header, instance
+Mido handles F0 and F7. The parser requires either supported header, instance
 zero, address 1, and nonempty printable ASCII followed by a single NUL.
 It preserves spaces. Other header variants are ignored pending evidence.
 Matching malformed replies are reported at the deadline if no valid reply
@@ -51,3 +56,7 @@ Success prints JSON such as `{"source":"midi","rig":{"name":"Clean"}}`
 A timeout alone cannot distinguish routing, unsupported frames and device
 availability. Check the port pair and document any observed reply before
 changing protocol assumptions.
+
+On timeout, zero SysEx messages means none reached the reader during the
+wait. A positive count indicates unmatched traffic. The diagnostic includes
+up to four distinct Kemper prefixes through the function byte, omitting names.

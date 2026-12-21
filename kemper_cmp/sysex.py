@@ -4,14 +4,18 @@
 _HEADER = bytes.fromhex("00 20 33 02 7F")
 _ADDRESS = bytes.fromhex("00 00 01")  # instance, controller MSB, controller LSB
 RIG_NAME_REQUEST = _HEADER + b"\x43" + _ADDRESS
-_REPLY = _HEADER + b"\x03" + _ADDRESS
+# The observed return header differs from the outgoing request.
+_REPLIES = (
+    _HEADER + b"\x03" + _ADDRESS,
+    bytes.fromhex("00 20 33 00 00 03") + _ADDRESS,
+)
 
 
 def parse_rig_name(data: bytes) -> str | None:
     """Ignore unrelated payloads and reject malformed matching replies."""
-    if not data.startswith(_REPLY):
+    if not data.startswith(_REPLIES):
         return None
-    value = data[len(_REPLY):]
+    value = data[len(_REPLIES[0]):]
     if not value.endswith(b"\x00"):
         raise ValueError("Missing rig name terminator")
     name = value[:-1]
