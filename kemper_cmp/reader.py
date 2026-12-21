@@ -49,7 +49,7 @@ def _wait(port, timeout, parser, label):
 
 
 @contextmanager
-def _session(input_name: str, output_name: str, timeout: float):
+def _session(input_name: str, output_name: str, timeout: float, *, audition=False):
     """Open one port pair using explicit, unambiguous port names."""
     if not math.isfinite(timeout) or not 0 < timeout <= 30:
         raise RuntimeError("Timeout must be greater than 0 and at most 30 seconds")
@@ -69,7 +69,12 @@ def _session(input_name: str, output_name: str, timeout: float):
                     output.send(mido.Message("sysex", data=payload))
                     return _wait(incoming, timeout, parser, label)
 
-                yield query
+                def change(key, raw):
+                    # OS 11 Table 6. No Morph B or Store.
+                    frame = parameter_request(key, raw)
+                    output.send(mido.Message("sysex", data=frame[:5] + bytes([1]) + frame[6:]))
+
+                yield (query, change) if audition else query
     except ImportError as exc:
         raise RuntimeError("Install MIDI support with uv sync --extra midi") from exc
     except (OSError, ValueError, EOFError) as exc:

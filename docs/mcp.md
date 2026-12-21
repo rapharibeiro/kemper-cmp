@@ -53,7 +53,7 @@ for configuration scope and tool timeouts. Remove with `codex mcp remove kemper`
 
 Neither rig tool accepts arguments. Ports are fixed at startup. Access is
 serialized within one server process. Avoid concurrent readers in other
-processes. No raw MIDI, rig changes or parameter writes are exposed.
+processes. The default server exposes no MIDI writes. See the optional audition mode below.
 
 ## Effect catalog
 
@@ -79,3 +79,34 @@ Plan one module at a time. A matching type takes priority over an empty
 slot. A bypassed module still occupies its slot. Simulation previews use
 a separate empty board. The mappings use the OS 11 MIDI list (pp. 18–23)
 and musical heuristics. Validate labels in Rig Manager before auditioning.
+
+## Experimental macOS audition mode
+
+Leave this disabled for normal use. Only test with one directly connected
+Player, no MIDI thru, a spare saved rig, no locks or morphing and monitoring
+muted while changing effects. Loading a type can briefly activate its defaults.
+Do not change rigs or use other controllers during a transaction.
+
+After validating previews, append `--allow-audition` to the server arguments
+in the local registration command above and restart the client. Omit it to
+return to read-only mode. The flag is unavailable for simulation and checks.
+
+1. Request a fresh preview. Only the latest token is valid for three minutes.
+2. Review the target slot and raw values. Calling `apply_rig_changes` with the
+   preview ID requires a separate approval in a local macOS dialog. Cancel
+   first and confirm nothing changes. Preview again before proceeding.
+3. Approve only on the spare rig. Check type, parameter values and on/off
+   state in Rig Manager. Test one effect at low monitoring volume.
+4. Call `restore_rig_snapshot` and confirm locally. Compare the slot with
+   its previous state. This restores just the touched controls and switch
+   or removes an effect added to a previously empty slot.
+
+There is one in-memory undo record per process. Undo before another edit.
+No Store command is sent. Closing the client loses undo and does not restore
+the device. A lost connection, an external edit or a crash can leave changes
+on the Player. If recovery fails, inspect the rig and reload the saved copy.
+Name checks cannot distinguish two rigs with identical names. MIDI messages
+are sequential. No transaction is atomic.
+
+Wire format follows the OS 11 reference, Table 6. Hardware edits, macOS
+approval UI, parameter quantization, and recovery still need live validation.

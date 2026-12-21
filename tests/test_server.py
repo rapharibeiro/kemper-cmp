@@ -65,3 +65,21 @@ class ServerTests(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(json.loads(run.stdout)["source"], "simulation")
+
+
+class AuditionPolicyTests(unittest.TestCase):
+    def test_no_edits_by_default(self):
+        tools = Registry()
+        register_tools(tools, parse_options(PORTS))
+        self.assertNotIn("apply_rig_changes", tools)
+        self.assertNotIn("restore_rig_snapshot", tools)
+
+    @patch("kemper_cmp.server.sys.platform", "darwin")
+    def test_explicit_live_mode_only(self):
+        tools = Registry()
+        register_tools(tools, parse_options(PORTS + ["--allow-audition"]))
+        self.assertIn("apply_rig_changes", tools)
+        self.assertIn("restore_rig_snapshot", tools)
+        for flags in (["--simulate"], PORTS + ["--check"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parse_options(flags + ["--allow-audition"])
