@@ -155,3 +155,24 @@ In simulation, the empty demo board can validate placement and field names
 only. It returns unverified target strings with `complete: false`. No mode
 issues an apply token for this comparison. It invalidates any pending
 preset preview in the same server. Existing undo records are preserved.
+
+### Delay and reverb Mix
+
+For Dual Delay and Natural Reverb, a single percentage means effect level
+with the direct signal unchanged. Preview targets run from 0% to the
+equal-level midpoint (100%). The Player rendered the midpoint as
+`100.0 / 100.0%`. The search stays on the lower ramp and preserves each
+returned label. Upper-half settings remain visible as current readings.
+Composite targets and dry attenuation are outside this conversion.
+
+To retest, call `preview_custom_rig` with both modules already loaded:
+
+```json
+{"changes":{"effects":{
+  "DLY":{"effect_id":147,"parameters":{"mix":"16%"}},
+  "REV":{"effect_id":178,"parameters":{"mix":"10%"}}
+}}}
+```
+
+Check the two returned display values and the exact flags. No audition
+mode, Store command or manual MIDI calculation is needed.
