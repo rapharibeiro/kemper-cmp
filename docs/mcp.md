@@ -110,3 +110,48 @@ are sequential. No transaction is atomic.
 
 Wire format follows the OS 11 reference, Table 6. Hardware edits, macOS
 approval UI, parameter quantization, and recovery still need live validation.
+
+## Custom rig comparison (read-only)
+
+Use `get_rig_snapshot` first. Ask the client to call `preview_custom_rig`
+with the following arguments on a rig with Vintage Chorus in MOD and Dual
+Delay in DLY. Omit unchanged sections. No preset goal is required.
+
+```json
+{
+  "changes": {
+    "amp": {"gain": "5.5", "definition": "4.8"},
+    "cabinet": {"low_cut": "80 Hz", "high_cut": "7.5 kHz"},
+    "effects": {
+      "MOD": {"effect_id": 65, "state": "off"},
+      "DLY": {"effect_id": 147, "parameters": {
+        "mix": "16%", "feedback_1": "20%", "feedback_2": "20%"
+      }}
+    }
+  }
+}
+```
+
+Use snapshot field names and display strings with units. Amplifier model
+and Kone imprint selection are excluded. Use `get_effect_schema` to find
+the controls mapped for a given type. Pass an explicit effect ID to guard
+against a changed algorithm. A bypassed module is occupied. To propose a
+replacement, set both IDs, for example
+`{"effects":{"C":{"replace_id":115,"effect_id":32,"state":"on"}}}`
+inside `changes`. Replacement is only a proposal. The previous type's
+settings would be lost. The device cannot confirm the new algorithm's
+controls until that algorithm is loaded, so those values stay deferred.
+
+Numeric conversion uses at most 15 formatting probes per target on a
+monotonically increasing scale. The tool reads the affected slots, checks
+their type and switch again, and checks the rig name at the end. Keep the
+rig stable. Start with a few controls. Device rendering costs processing
+time. The timeout applies per response, and the host may have a separate
+tool deadline. Unsupported units, nonnumeric labels and unavailable replies
+are reported per field. Review `errors` and `approximate` even if a result
+was returned. A matching display is not a guarantee of identical raw values.
+
+In simulation, the empty demo board can validate placement and field names
+only. It returns unverified target strings with `complete: false`. No mode
+issues an apply token for this comparison. It invalidates any pending
+preset preview in the same server. Existing undo records are preserved.
