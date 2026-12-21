@@ -66,7 +66,25 @@ uv run --extra midi python -m kemper_cmp amp-snapshot \
 Keep the rig and controls stable. The command reads Gain, Bass, Middle,
 Treble, Presence, Definition, Clarity and the amplifier Compressor.
 It does not read a compressor in an effect slot. Compare each display
-string with Rig Manager. Numeric reads and rendering still need Player testing.
+string with Rig Manager. All eight display strings matched Rig Manager in one
+user-reported Player Level III capture.
+
+#### Extended snapshot
+
+Append `--extended` for 18 parameters, including Power Sagging, Pick,
+Tube Shape, Tube Bias, Direct Mix, Clean Compensation, Amp Volume,
+Bright Cap Intensity, EQ Position and Amp Model.
+
+```sh
+uv run --extra midi python -m kemper_cmp amp-snapshot --extended \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+The ten additional fields await hardware verification. Compare their
+display strings with the Advanced amplifier view, including units and
+model names. A displayed setting may be inactive for the current model.
+The CLI preserves the returned strings without inferring model labels
+or substituting zero for unavailable fields.
 
 Each entry has a 14-bit `raw` integer and the device's `display` string.
 A missing display leaves the integer intact. Missing numeric values are
@@ -75,7 +93,7 @@ per-parameter errors. Check this flag before using the data.
 No numeric replies or different starting and ending rig names cause failure.
 The check cannot detect identical names or edits within a rig.
 
-The timeout applies per reply (up to 18 requests). See the
+The timeout applies per reply (up to 18 requests by default or 38 with `--extended`). See the
 [protocol reference](docs/rig-name.md#protocol-evidence), OS 11 parameter
 list p. 17, single parameter request p. 36 and rendered string p. 39.
 The CLI sends only read requests (43, 41 and 7C hex). Rendering passes

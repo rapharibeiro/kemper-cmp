@@ -80,3 +80,66 @@ class AmpTests(unittest.TestCase):
         query.side_effect = ["A", *([ReplyError("missing")] * 8), "A"]
         with self.assertRaisesRegex(RuntimeError, "No amp"):
             read_amp_snapshot("In", "Out")
+
+    def test_extended_cli_regression(self):
+        # Synthetic frames. First eight pairs reproduce a user-reported capture.
+        # The remaining values exercise formatting, not hardware calibration.
+        cases = [
+            ("gain", "0a04", 11701, "7.1"),
+            ("bass", "0b04", 8192, "<0.0>"),
+            ("middle", "0b05", 10277, "+1.3"),
+            ("treble", "0b06", 8220, "+0.0"),
+            ("presence", "0b07", 8192, "<0.0>"),
+            ("definition", "0a06", 9688, "5.9"),
+            ("clarity", "0a07", 0, "0.0"),
+            ("compressor", "0a0a", 0, "0.0"),
+            ("power_sagging", "0a08", 0, "0.0"),
+            ("pick", "0a09", 8192, "<0.0>"),
+            ("tube_shape", "0a0b", 5406, "3.3"),
+            ("tube_bias", "0a0c", 0, "0.0"),
+            ("direct_mix", "0a0f", 0, "0.0"),
+            ("clean_compensation", "0a05", 16383, "10.0"),
+            ("amp_volume", "0a03", 9000, "2.9 dB"),
+            ("bright_cap_intensity", "0a15", 16383, "10.0"),
+            ("eq_position", "0b08", 1, "Post"),
+            ("amp_model", "0a00", 0, "Kemper Generic"),
+        ]
+        mido = MagicMock()
+        backend = mido.Backend.return_value
+        backend.get_input_names.return_value = ["In"]
+        backend.get_output_names.return_value = ["Out"]
+        header = bytes.fromhex("00 20 33 00 00")
+        name = header + bytes.fromhex("03 00 00 01") + b"Test\0"
+        replies = [name]
+        expected = {}
+        for key, address, raw, display in cases:
+            suffix = bytes.fromhex("00" + address) + bytes(divmod(raw, 128))
+            replies.append(header + b"\x01" + suffix)
+            replies.append(header + b"\x3c" + suffix + display.encode() + b"\0")
+            expected[key] = {"raw": raw, "display": display}
+        replies.append(name)
+        port = backend.open_input.return_value.__enter__.return_value
+        port.poll.side_effect = [SimpleNamespace(type="sysex", data=d) for d in replies]
+        out = io.StringIO()
+        with patch.dict("sys.modules", {"mido": mido}), redirect_stdout(out):
+            args = ["amp-snapshot", "--extended", "--input", "In", "--output", "Out"]
+            self.assertEqual(main(args), 0)
+        result = json.loads(out.getvalue())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["rig"]["amp"], expected)
+        sent = [call.kwargs["data"] for call in mido.Message.call_args_list]
+        self.assertEqual([d[5] for d in sent], [0x43] + [0x41, 0x7c] * 18 + [0x43])
+        self.assertEqual([d[7:9].hex() for d in sent[1:-1:2]], [c[1] for c in cases])
+
+    @patch("kemper_cmp.reader._session")
+    def test_unavailable_extended_values_preserve_base(self, session):
+        query = session.return_value.__enter__.return_value
+        query.side_effect = [
+            "A", *([42, "0.1"] * 16), ReplyError("position"), 0, ReplyError("model"), "A"
+        ]
+        result = read_amp_snapshot("In", "Out", extended=True)
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["rig"]["amp"]["gain"]["raw"], 42)
+        self.assertEqual(result["rig"]["amp"]["amp_model"], {"raw": 0, "display": None})
+        self.assertNotIn("eq_position", result["rig"]["amp"])
+        self.assertEqual(set(result["errors"]), {"eq_position", "amp_model"})
