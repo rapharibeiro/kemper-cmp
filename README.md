@@ -45,3 +45,8 @@ retrieved over SysEx with the name shown in Rig Manager.
 Use English for all project contributions. See [AGENTS.md](AGENTS.md)
 for the language convention. To run the tests with pytest, use
 `uv run --extra test python -m pytest -q`.
+
+### Working with Codex
+
+See the [agent directory](.codex/agents/README.md) for engineering and
+tone analysis roles, example prompts, and handoffs.
