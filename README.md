@@ -1,39 +1,47 @@
 # kemper-cmp
 
-Fundação para um servidor MCP (Model Context Protocol) voltado ao Kemper
-Profiler Player Level III no macOS. O nome do repositório é `kemper-cmp`.
-Esta etapa oferece um simulador e um diagnóstico de portas MIDI.
-Ainda não implementa servidor MCP, leitura SysEx ou edição de rigs.
+This project aims to connect AI assistants to the Kemper Profiler Player
+Level III on macOS through the Model Context Protocol (MCP).
 
-## Teste offline
+The current CLI generates simulated rig snapshots and lists MIDI ports.
+It does not yet run an MCP server, read rigs over SysEx, or change device settings.
 
-Na raiz do projeto, com Python 3.12 ou superior e uv instalado:
+## Try the simulator offline
+
+With uv and Python 3.12 or later installed, run these commands from the
+repository root. No hardware or third-party Python packages are required.
 
 ```sh
 uv run --no-sync python -m kemper_cmp simulate
 uv run --no-sync python -m unittest discover -s tests -v
 ```
 
-Se ainda não houver ambiente virtual, use `uv run --no-project --python 3.12`
-no lugar de `uv run --no-sync`. O simulador retorna JSON com
-`"source": "simulation"`. Nome, ganho e estados dos oito efeitos são fictícios.
-O simulador substitui a leitura do rig, sem emular mensagens MIDI.
+The JSON output includes `"source": "simulation"`. The rig name, gain,
+and eight effect states are sample values. The simulator supplies rig data
+directly without emulating MIDI messages.
 
-## Diagnóstico USB
+## Check USB MIDI connectivity
 
-Com acesso ao PyPI, execute na raiz do projeto:
+With access to PyPI, run the following command from the repository root.
 
 ```sh
 uv run --extra midi python -m kemper_cmp ports
 ```
 
-1. Registre a lista inicial com o Player desconectado.
-2. Conecte o Player ao Mac pela USB-B e repita com o Rig Manager fechado.
-3. Abra o Rig Manager e repita. Compare os nomes em `inputs` e `outputs`.
+1. Record the list with the Player disconnected.
+2. Connect the Player to your Mac via USB-B and run the command again with Rig Manager closed.
+3. Open Rig Manager, repeat the command, and compare the names in `inputs` and `outputs`.
 
-O comando apenas enumera portas. Listas vazias indicam que o backend não
-encontrou portas. Uma falha de inicialização retorna erro e código 1.
-A presença de portas não comprova comunicação SysEx simultânea.
-O próximo teste será consultar o nome do rig e comparar com o Rig Manager.
+The command lists endpoints without sending MIDI messages. Empty lists mean
+the backend found no ports. If initialization fails, the command reports
+an error and exits with status 1.
 
-Para rodar a suíte com pytest, use `uv run --extra test python -m pytest -q`.
+Visible ports alone do not establish whether SysEx works while Rig Manager
+is running. The next hardware test will compare the active rig name
+retrieved over SysEx with the name shown in Rig Manager.
+
+## Contributing
+
+Use English for all project contributions. See [AGENTS.md](AGENTS.md)
+for the language convention. To run the tests with pytest, use
+`uv run --extra test python -m pytest -q`.
