@@ -104,22 +104,26 @@ def _display(query, key, raw):
     )
 
 
+def _collect_parameters(query, selected):
+    parameters = {}
+    errors = {}
+    for key in selected:
+        try:
+            raw = _numeric(query, key)
+            entry = {"raw": raw, "display": None}
+            parameters[key] = entry
+            entry["display"] = _display(query, key, raw)
+        except ReplyError as exc:
+            errors[key] = str(exc)
+    return parameters, errors
+
+
 def _snapshot(input_name, output_name, timeout, section, selected):
     """Check the rig name before and after sequential parameter reads."""
     with _session(input_name, output_name, timeout) as query:
         name = query()
-        parameters = {}
-        errors = {}
-        for key in selected:
-            try:
-                raw = _numeric(query, key)
-                entry = {"raw": raw, "display": None}
-                parameters[key] = entry
-                entry["display"] = _display(query, key, raw)
-            except ReplyError as exc:
-                errors[key] = str(exc)
-        if query() != name:
-            raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
+        parameters, errors = _collect_parameters(query, selected)
+        _verify_name(query, name)
         if not parameters:
             first = next(iter(errors.values()))
             raise RuntimeError(f"No {section} values received. First error: {first}")
@@ -162,45 +166,48 @@ def _read_controls(query, slot, entry, errors):
     entry["parameters"] = values
 
 
+def _collect_effects(query, parameters):
+    slots = {}
+    errors = {}
+    for slot in EFFECT_PAGES:
+        entry = {"type": None, "state": "unknown"}
+        slots[slot] = entry
+        key = f"{slot}.type"
+        try:
+            raw = _numeric(query, key)
+        except ReplyError as exc:
+            errors[key] = str(exc)
+            continue
+        entry["type"] = {"raw": raw, "display": None}
+        if raw == 0:
+            entry["state"] = "empty"
+            continue
+        try:
+            entry["type"]["display"] = _display(query, key, raw)
+        except ReplyError as exc:
+            errors[f"{slot}.display"] = str(exc)
+        key = f"{slot}.enabled"
+        try:
+            flag = _numeric(query, key)
+            if flag not in (0, 1):
+                raise ReplyError(f"Unexpected module switch value: {flag}")
+            entry["state"] = "on" if flag else "off"
+        except ReplyError as exc:
+            errors[key] = str(exc)
+
+        if parameters and entry["state"] == "on":
+            _read_controls(query, slot, entry, errors)
+    return slots, errors
+
+
 def read_effect_slots(
     input_name: str, output_name: str, timeout: float = 2.0, *, parameters: bool = False
 ) -> dict:
     """Discover module types and individual bypass states without editing the rig."""
     with _session(input_name, output_name, timeout) as query:
         name = query()
-        slots = {}
-        errors = {}
-        for slot in EFFECT_PAGES:
-            entry = {"type": None, "state": "unknown"}
-            slots[slot] = entry
-            key = f"{slot}.type"
-            try:
-                raw = _numeric(query, key)
-            except ReplyError as exc:
-                errors[key] = str(exc)
-                continue
-            entry["type"] = {"raw": raw, "display": None}
-            if raw == 0:
-                entry["state"] = "empty"
-                continue
-            try:
-                entry["type"]["display"] = _display(query, key, raw)
-            except ReplyError as exc:
-                errors[f"{slot}.display"] = str(exc)
-            key = f"{slot}.enabled"
-            try:
-                flag = _numeric(query, key)
-                if flag not in (0, 1):
-                    raise ReplyError(f"Unexpected module switch value: {flag}")
-                entry["state"] = "on" if flag else "off"
-            except ReplyError as exc:
-                errors[key] = str(exc)
-
-            if parameters and entry["state"] == "on":
-                _read_controls(query, slot, entry, errors)
-
-        if query() != name:
-            raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
+        slots, errors = _collect_effects(query, parameters)
+        _verify_name(query, name)
         if all(entry["type"] is None for entry in slots.values()):
             raise RuntimeError(f"No effect types received. First error: {errors['A.type']}")
         return {
@@ -209,3 +216,31 @@ def read_effect_slots(
             "rig": {"name": name, "effects": slots},
             "errors": errors,
         }
+
+
+def _verify_name(query, name):
+    if query() != name:
+        raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
+
+
+def read_rig_snapshot(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+    """Read all supported sections in one session, checking each boundary."""
+    with _session(input_name, output_name, timeout) as query:
+        name = query()
+        rig = {"name": name}
+        errors = {}
+        for section, selected in (("amp", AMP_PARAMETERS), ("cabinet", CABINET_PARAMETERS)):
+            values, failures = _collect_parameters(query, selected)
+            _verify_name(query, name)
+            rig[section] = values
+            errors.update({f"{section}.{key}": value for key, value in failures.items()})
+
+        slots, failures = _collect_effects(query, parameters=True)
+        _verify_name(query, name)
+        rig["effects"] = slots
+        errors.update({f"effects.{key}": value for key, value in failures.items()})
+        if not rig["amp"] and not rig["cabinet"] and all(
+            slot["type"] is None for slot in slots.values()
+        ):
+            raise RuntimeError("No rig parameters or effect types received.")
+        return {"source": "midi", "complete": not errors, "rig": rig, "errors": errors}

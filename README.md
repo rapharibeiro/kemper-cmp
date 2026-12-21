@@ -3,9 +3,33 @@
 This project aims to connect AI assistants to the Kemper Profiler Player
 Level III on macOS through the Model Context Protocol (MCP).
 
-The CLI simulates rig snapshots, lists MIDI ports, and can request the
-active rig name over SysEx (experimental). Hardware validation is pending.
-The CLI does not run an MCP server or change device settings.
+The read-only CLI lists MIDI ports, simulates data offline and queries
+the active rig over USB MIDI. An MCP server is not yet included.
+
+## Capture the active rig
+
+Use one directly connected Player and the exact names from `ports`.
+Review the [USB precautions](docs/rig-name.md) before querying a device.
+
+```sh
+uv run --extra midi python -m kemper_cmp rig-snapshot \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+One MIDI session returns a JSON object with `source`, `complete`, `rig`
+and `errors`. The rig includes its name, 18 amp and EQ fields, eight
+cabinet fields, eight effect slots and selected controls for supported
+active modules. This is a diagnostic snapshot, not a restorable backup.
+
+Check `complete` before using the data. Missing replies or unsupported active
+effects can yield partial JSON with exit status zero. Error keys identify
+the section, such as `effects.MOD.rate`. If all sections fail, a name check
+fails or the rig name changes, the command exits with an error and no JSON.
+
+Keep the rig and controls stable. Reads are sequential, with a timeout per
+reply and name checks between sections. Same-name switches and in-place
+edits may go undetected. The individual commands have returned data on one
+Player Level III. The combined command still needs hardware verification.
 
 ## Try the simulator offline
 

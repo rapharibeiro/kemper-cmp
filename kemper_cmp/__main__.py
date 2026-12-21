@@ -3,7 +3,9 @@ import json
 import sys
 
 from .ports import list_ports
-from .reader import read_amp_snapshot, read_cabinet_snapshot, read_effect_slots, read_rig_name
+from .reader import (
+    read_amp_snapshot, read_cabinet_snapshot, read_effect_slots, read_rig_name, read_rig_snapshot,
+)
 from .rig import Simulator, snapshot
 
 
@@ -12,7 +14,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("simulate", help="Print a fictional rig snapshot")
     commands.add_parser("ports", help="List MIDI endpoints")
-    for command in ("rig-name", "amp-snapshot", "cabinet-snapshot", "effect-slots"):
+    for command in ("rig-name", "rig-snapshot", "amp-snapshot", "cabinet-snapshot", "effect-slots"):
         read = commands.add_parser(command, help="Query one directly connected Player")
         read.add_argument("--input", required=True, help="Exact MIDI input name")
         read.add_argument("--output", required=True, help="Exact MIDI output name")
@@ -33,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
             result = snapshot(Simulator())
         elif args.command == "ports":
             result = list_ports()
+        elif args.command == "rig-snapshot":
+            result = read_rig_snapshot(args.input, args.output, args.timeout)
         elif args.command == "effect-slots":
             result = read_effect_slots(
                 args.input, args.output, args.timeout, parameters=args.parameters
