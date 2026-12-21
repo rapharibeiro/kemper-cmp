@@ -1,14 +1,12 @@
-"""Kemper string parameter 1. Mido owns the F0 and F7 framing bytes."""
+"""Kemper rig and amp queries. Mido owns the F0 and F7 framing bytes."""
 
 # See docs/rig-name.md for the product ID discrepancy in the OS 11 manual.
 _HEADER = bytes.fromhex("00 20 33 02 7F")
 _ADDRESS = bytes.fromhex("00 00 01")  # instance, controller MSB, controller LSB
 RIG_NAME_REQUEST = _HEADER + b"\x43" + _ADDRESS
 # The observed return header differs from the outgoing request.
-_REPLIES = (
-    _HEADER + b"\x03" + _ADDRESS,
-    bytes.fromhex("00 20 33 00 00 03") + _ADDRESS,
-)
+_HEADERS = (_HEADER, bytes.fromhex("00 20 33 00 00"))
+_REPLIES = tuple(header + b"\x03" + _ADDRESS for header in _HEADERS)
 
 
 def parse_rig_name(data: bytes) -> str | None:
@@ -22,3 +20,42 @@ def parse_rig_name(data: bytes) -> str | None:
     if not name or any(byte < 32 or byte > 126 for byte in name):
         raise ValueError("Expected a nonempty printable ASCII rig name")
     return name.decode("ascii")
+
+
+# OS 11 parameter list, p. 17. Values are page and controller, in decimal.
+AMP_PARAMETERS = {
+    "gain": (10, 4),
+    "bass": (11, 4),
+    "middle": (11, 5),
+    "treble": (11, 6),
+    "presence": (11, 7),
+    "definition": (10, 6),
+    "clarity": (10, 7),
+    "compressor": (10, 10),
+}
+
+
+def parameter_request(key: str, raw: int | None = None) -> bytes:
+    """Request the current value, or its device-rendered text when supplied."""
+    address = bytes(AMP_PARAMETERS[key])
+    if raw is None:
+        return _HEADER + b"\x41\x00" + address
+    if not 0 <= raw <= 16383:
+        raise ValueError("Expected a 14-bit value")
+    return _HEADER + b"\x7c\x00" + address + bytes((raw >> 7, raw & 127))
+
+
+def parse_parameter(data: bytes, key: str, raw: int | None = None) -> int | str | None:
+    request = parameter_request(key, raw)
+    # Reply functions 01 and 3C mirror requests 41 and 7C.
+    suffix = bytes([request[5] - 0x40]) + request[6:]
+    if not data.startswith(tuple(header + suffix for header in _HEADERS)):
+        return None
+    value = data[len(request):]
+    if raw is None:
+        if len(value) != 2 or max(value) > 127:
+            raise ValueError("Expected two 7-bit bytes")
+        return (value[0] << 7) | value[1]
+    if len(value) < 2 or value[-1] or any(b < 32 or b > 126 for b in value[:-1]):
+        raise ValueError("Invalid display string")
+    return value[:-1].decode("ascii")

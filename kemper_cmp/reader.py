@@ -1,12 +1,20 @@
-"""Single-request MIDI transport for a directly connected Player."""
+"""Read-only MIDI transport for a directly connected Player."""
 
 import math
 import time
+from contextlib import contextmanager
+from functools import partial
 
-from .sysex import RIG_NAME_REQUEST, parse_rig_name
+from .sysex import (
+    AMP_PARAMETERS, RIG_NAME_REQUEST, parameter_request, parse_parameter, parse_rig_name,
+)
 
 
-def _wait_for_name(port, timeout: float) -> str:
+class ReplyError(RuntimeError):
+    """No valid matching reply arrived before the deadline."""
+
+
+def _wait(port, timeout, parser, label):
     deadline = time.monotonic() + timeout
     last_error = None
     sysex_count = 0
@@ -24,23 +32,24 @@ def _wait_for_name(port, timeout: float) -> str:
                 if header not in headers:
                     headers.append(header)
             try:
-                name = parse_rig_name(data)
+                result = parser(data)
             except ValueError as exc:
                 last_error = str(exc)
                 continue
-            if name is not None:
-                return name
+            if result is not None:
+                return result
 
     if last_error:
-        raise RuntimeError(f"Invalid rig name reply: {last_error}")
+        raise ReplyError(f"Invalid {label} reply: {last_error}")
     detail = f"Received {sysex_count} SysEx messages."
     if headers:
         detail += " Kemper headers: " + ", ".join(headers)
-    raise RuntimeError(f"Timed out waiting for the rig name. {detail}")
+    raise ReplyError(f"Timed out waiting for the {label}. {detail}")
 
 
-def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> str:
-    """Send one read request using explicit, unambiguous port names."""
+@contextmanager
+def _session(input_name: str, output_name: str, timeout: float):
+    """Open one port pair using explicit, unambiguous port names."""
     if not math.isfinite(timeout) or not 0 < timeout <= 30:
         raise RuntimeError("Timeout must be greater than 0 and at most 30 seconds")
     try:
@@ -53,12 +62,49 @@ def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> st
             if not name.strip() or available.count(name) != 1:
                 raise RuntimeError(f"Select a unique MIDI {direction} from 'ports'")
 
-        request = mido.Message("sysex", data=RIG_NAME_REQUEST)
         with backend.open_output(output_name, autoreset=False) as output:
             with backend.open_input(input_name) as incoming:
-                output.send(request)
-                return _wait_for_name(incoming, timeout)
+                def query(payload=RIG_NAME_REQUEST, parser=parse_rig_name, label="rig name"):
+                    output.send(mido.Message("sysex", data=payload))
+                    return _wait(incoming, timeout, parser, label)
+
+                yield query
     except ImportError as exc:
         raise RuntimeError("Install MIDI support with uv sync --extra midi") from exc
     except (OSError, ValueError, EOFError) as exc:
         raise RuntimeError(f"MIDI communication failed: {exc}") from exc
+
+
+def read_rig_name(input_name: str, output_name: str, timeout: float = 2.0) -> str:
+    with _session(input_name, output_name, timeout) as query:
+        return query()
+
+
+def read_amp_snapshot(input_name: str, output_name: str, timeout: float = 2.0) -> dict:
+    """Check the rig name before and after sequential parameter reads."""
+    with _session(input_name, output_name, timeout) as query:
+        name = query()
+        parameters = {}
+        errors = {}
+        for key in AMP_PARAMETERS:
+            try:
+                raw = query(parameter_request(key), partial(parse_parameter, key=key), key)
+                entry = {"raw": raw, "display": None}
+                parameters[key] = entry
+                entry["display"] = query(
+                    parameter_request(key, raw),
+                    partial(parse_parameter, key=key, raw=raw),
+                    f"{key} display",
+                )
+            except ReplyError as exc:
+                errors[key] = str(exc)
+        if query() != name:
+            raise RuntimeError("Rig name changed during capture. Retry with a stable rig.")
+        if not parameters:
+            raise RuntimeError(f"No amp values received. First error: {errors['gain']}")
+        return {
+            "source": "midi",
+            "complete": not errors,
+            "rig": {"name": name, "amp": parameters},
+            "errors": errors,
+        }
