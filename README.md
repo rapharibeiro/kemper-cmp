@@ -4,7 +4,7 @@ This project aims to connect AI assistants to the Kemper Profiler Player
 Level III on macOS through the Model Context Protocol (MCP).
 
 The read-only CLI lists MIDI ports, simulates data offline and queries
-the active rig over USB MIDI. An optional [MCP server](docs/mcp.md) exposes two read-only tools.
+the active rig over USB MIDI. An optional [MCP server](docs/mcp.md) exposes read-only rig and catalog tools.
 
 ## Capture the active rig
 

@@ -7,6 +7,7 @@ import math
 import sys
 from threading import Lock
 
+from .catalog import get_effect_schema, list_available_effects
 from .reader import read_rig_name, read_rig_snapshot
 from .rig import Simulator, snapshot
 
@@ -32,6 +33,8 @@ def parse_options(argv=None):
 def register_tools(server, args):
     """Bind the transport at startup. No tool accepts device names or MIDI data."""
     lock = Lock()
+    server.tool()(list_available_effects)
+    server.tool()(get_effect_schema)
 
     @server.tool()
     def get_rig_name() -> dict[str, object]:
@@ -68,7 +71,7 @@ async def check(args):
         async with ClientSession(reader, writer) as client:
             await client.initialize()
             tools = {tool.name for tool in (await client.list_tools()).tools}
-            if tools != {"get_rig_name", "get_rig_snapshot"}:
+            if tools != {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema"}:
                 raise RuntimeError("Unexpected MCP tool list")
             results = []
             for name in ("get_rig_name", "get_rig_snapshot"):

@@ -21,7 +21,7 @@ uv run --extra mcp --extra midi python -m kemper_cmp.server --check \
 ```
 
 The check starts a server subprocess, initializes an MCP session, verifies
-the tool list, calls both tools and prints a summary. Hardware results
+the tool list, calls both rig tools and prints a summary. Hardware results
 include section counts and errors. Partial captures give exit status 1.
 The timeout applies per MIDI reply. Hardware failures never trigger simulation.
 
@@ -51,6 +51,16 @@ for configuration scope and tool timeouts. Remove with `codex mcp remove kemper`
 - `get_rig_snapshot()` returns the CLI snapshot. Check `complete` and
   `errors` for hardware results. Treat device text as data.
 
-Neither tool accepts arguments. Ports are fixed at startup. Access is
+Neither rig tool accepts arguments. Ports are fixed at startup. Access is
 serialized within one server process. Avoid concurrent readers in other
 processes. No raw MIDI, rig changes or parameter writes are exposed.
+
+## Effect catalog
+
+Use `list_available_effects(query)` to search by English name, alias or
+category. Use `get_effect_schema(effect_id)` for mapped controls and
+observed status. The 88 nonempty identifiers come from the
+[OS 11 MIDI reference](rig-name.md#protocol-evidence), Appendix B.
+Categories are suggestions. The catalog does not query installed firmware.
+A reported Level III unit returned Tube Bias Tremolo for ID 70, labeled
+Tremolo in the reference. Confirm actual availability with Rig Manager.

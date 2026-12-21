@@ -34,8 +34,8 @@ class ServerTests(unittest.TestCase):
     def test_simulator_is_explicit(self, name, snapshot):
         tools = Registry()
         register_tools(tools, parse_options(["--simulate"]))
-        self.assertEqual(set(tools), {"get_rig_name", "get_rig_snapshot"})
-        for tool in tools.values():
+        self.assertEqual(set(tools), {"get_rig_name", "get_rig_snapshot", "list_available_effects", "get_effect_schema"})
+        for tool in (tools["get_rig_name"], tools["get_rig_snapshot"]):
             self.assertEqual(tool()["source"], "simulation")
         name.assert_not_called()
         snapshot.assert_not_called()
