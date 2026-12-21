@@ -22,7 +22,20 @@ def quantity(text):
     return value, unit
 
 
-def resolve(target, render, *, chorus_rate=False, off_raw=None):
+_BALANCED = re.compile(r"100(?:[.]0+)?%?\s*/\s*100(?:[.]0+)?%")
+
+
+def ambience_percent(label):
+    """Only the equal-level pair is equivalent to a single 100% target."""
+    if _BALANCED.fullmatch(label.strip()):
+        return Decimal(100)
+    value, unit = quantity(label)
+    if unit != "%" or not 0 <= value <= 100:
+        raise ValueError("Use a Mix percentage from 0% through 100%")
+    return value
+
+
+def resolve(target, render, *, chorus_rate=False, off_raw=None, ambience_mix=False):
     """Search an increasing numeric range. Never extrapolate a device value."""
     if isinstance(target, str) and target.strip().casefold() == "off":
         if off_raw not in (0, 16383):
@@ -34,6 +47,17 @@ def resolve(target, render, *, chorus_rate=False, off_raw=None):
 
     wanted, unit = quantity(target)
     low, high = (0, 127) if chorus_rate else (0, 16383)
+    if ambience_mix:
+        if unit != "%" or not 0 <= wanted <= 100:
+            raise ValueError("Use a Mix percentage from 0% through 100%")
+        # Above the midpoint the dry signal attenuates. Stay on the wet ramp.
+        high = 8191
+        # Prefer the observed midpoint over lower values rounded to 100%.
+        if wanted == 100:
+            label = render(high)
+            if ambience_percent(label) != wanted:
+                raise ValueError("Device did not confirm the Mix midpoint")
+            return {"raw": high, "display": label, "exact": True}
     best = None
     bounds = set()
     while low <= high:
@@ -45,7 +69,10 @@ def resolve(target, render, *, chorus_rate=False, off_raw=None):
             else:
                 high = value - 1
             continue
-        actual, actual_unit = quantity(label)
+        if ambience_mix:
+            actual, actual_unit = ambience_percent(label), "%"
+        else:
+            actual, actual_unit = quantity(label)
         if actual_unit != unit:
             raise ValueError(f"Device rendered {label!r}. Check target units.")
         delta = actual - wanted

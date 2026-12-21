@@ -16,6 +16,8 @@ def effect_targets(slot, type_id, parameters):
         if not isinstance(value, str) or not value.strip() or len(value) > 48:
             raise ValueError(f"Use a display string for {field}")
         spec = {"key": f"{slot}.{type_id}.{field}", "target": value.strip()}
+        if type_id in (147, 178) and field == "mix":
+            spec["ambience_mix"] = True
         if type_id == 65 and field == "rate":
             spec["chorus_rate"] = True
         if field in ("low_cut", "high_cut"):

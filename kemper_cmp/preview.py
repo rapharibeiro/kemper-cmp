@@ -1,6 +1,6 @@
 """Read-only multi-section comparison. No apply token or audition transport."""
 
-from .conversion import quantity, resolve
+from .conversion import ambience_percent, quantity, resolve
 from .designer import demo_rig
 from .effect_targets import effect_targets
 from .reader import _display, _numeric, _session, _verify_name, ReplyError
@@ -49,7 +49,17 @@ def _compare(query, spec):
     label = render(raw >> 7 if rate and raw % 128 == 0 else raw)
     before = {"raw": raw, "display": label}
     target = spec["target"]
-    if "enum_raw" in spec:
+    if spec.get("ambience_mix"):
+        # A current upper-half mix is valid input but cannot be compared as a
+        # simple percentage. Retain it verbatim and resolve the requested ramp.
+        wanted, unit = quantity(target)
+        if unit != "%" or not 0 <= wanted <= 100:
+            raise ValueError("Use a Mix percentage from 0% through 100%")
+        if raw <= 8192 and ambience_percent(label) == wanted:
+            after = dict(before, exact=True)
+        else:
+            after = resolve(target, render, ambience_mix=True)
+    elif "enum_raw" in spec:
         value = spec["enum_raw"]
         text = label if value == raw else render(value)
         accepted = {target.casefold()}
