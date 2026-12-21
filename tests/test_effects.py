@@ -76,3 +76,59 @@ class EffectTests(unittest.TestCase):
         query.side_effect = ["A", *([0] * 8), "B"]
         with self.assertRaisesRegex(RuntimeError, "changed"):
             read_effect_slots("In", "Out")
+
+    @patch("kemper_cmp.reader._session")
+    def test_reported_slots_with_synthetic_control_values(self, session):
+        # IDs, labels and switches from a Player capture. Control values are synthetic.
+        cases = [
+            (49, "Compressor", 0, []),
+            (132, "Analog Octaver", 0, []),
+            (115, "Pure Booster", 0, []),
+            (70, "Tube Bias Tremolo", 0, []),
+            (98, "Studio Equalizer", 1, [42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 67, 68, 6]),
+            (65, "Vintage Chorus", 1, [4, 20, 21]),
+            (147, "Dual Delay", 1, [69, 80, 71, 72, 76, 77, 93, 96, 98, 99]),
+            (178, "Natural Reverb", 1, [69, 93, 72, 68]),
+        ]
+        replies = ["Test"]
+        expected = []
+        for page, (type_id, label, switch, fields) in zip([50, 51, 52, 53, 56, 58, 60, 61], cases):
+            replies.extend([type_id, label, switch])
+            expected.extend([(page, 0), (page, 3)])
+            for field in fields:
+                replies.extend([8192, "<0.0>"])
+                expected.append((page, field))
+            if fields:
+                replies.extend([type_id, switch])
+                expected.extend([(page, 0), (page, 3)])
+        query = session.return_value.__enter__.return_value
+        query.side_effect = replies + ["Test"]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["effect-slots", "--parameters", "--input", "In",
+                                   "--output", "Out"]), 0)
+        result = json.loads(out.getvalue())
+        self.assertTrue(result["complete"])
+        slots = result["rig"]["effects"]
+        self.assertNotIn("parameters", slots["A"])
+        self.assertIn("feedback_1", slots["DLY"]["parameters"])
+        self.assertIn("decay_time", slots["REV"]["parameters"])
+        frames = [call.args[0] for call in query.call_args_list if call.args]
+        self.assertEqual([tuple(d[7:9]) for d in frames if d[5] == 0x41], expected)
+        self.assertEqual({d[5] for d in frames}, {0x41, 0x7C})
+
+    @patch("kemper_cmp.reader._session")
+    def test_partial_and_changed_effects(self, session):
+        query = session.return_value.__enter__.return_value
+        query.side_effect = [
+            "Rig", 65, "Vintage Chorus", 1, 42, ReplyError("text"), 2, "2", 3, "3", 65, 1,
+            65, "Vintage Chorus", 1, *([1, "1"] * 3), 147,
+            49, "Compressor", 1, *([0] * 5), "Rig",
+        ]
+        result = read_effect_slots("In", "Out", parameters=True)
+        self.assertFalse(result["complete"])
+        slots = result["rig"]["effects"]
+        self.assertEqual(slots["A"]["parameters"]["mix"], {"raw": 42, "display": None})
+        self.assertNotIn("parameters", slots["B"])
+        self.assertEqual(slots["B"]["state"], "unknown")
+        self.assertEqual(set(result["errors"]), {"A.mix", "B.parameters", "C.parameters"})

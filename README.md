@@ -139,4 +139,27 @@ These are effect types, not preset names or effect settings.
 The [OS 11 protocol reference](docs/rig-name.md#protocol-evidence), pp. 18
 and 23 and Appendix B, defines the module pages, type (0), switch (3)
 and empty type. The command sends 10 to 26 read requests per successful
-capture. Hardware verification of effect discovery is pending.
+capture. One Player Level III capture returned all eight types and switch states.
+
+### Read selected controls for active effects
+
+Use a direct connection and keep the rig and all switches stable.
+
+```sh
+uv run --extra midi python -m kemper_cmp effect-slots --parameters \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+The optional mode uses the module type ID regardless of slot position.
+The initial selection covers Studio Equalizer (13 fields), Vintage Chorus
+(3), Dual Delay (10) and Natural Reverb (4). See the OS 11 parameter list,
+pp. 18–23, linked above. Control mappings are experimental pending hardware
+comparison. Some stored values may be inactive, such as delay times when
+tempo sync is on. Compare visible controls with Rig Manager before interpreting
+them. Module switches do not establish whether a whole section is bypassed.
+
+Find values under each active slot's `parameters`. Empty and bypassed slots
+are skipped. Unsupported active types and missing replies set `complete`
+to false. This flag describes the requested fields only. The timeout applies
+per reply. A changed or unverifiable type or switch discards that module's
+control values. Reads are sequential and cannot detect every edit.

@@ -69,7 +69,32 @@ EFFECT_PARAMETERS = {
     for slot, page in EFFECT_PAGES.items()
     for field, controller in (("type", 0), ("enabled", 3))
 }
-_PARAMETERS = {**AMP_PARAMETERS, **CABINET_PARAMETERS, **EFFECT_PARAMETERS}
+# Selected controls from the OS 11 parameter list, pp. 18-23.
+# Controller numbers are reused across algorithms. Include the type in each key.
+EFFECT_CONTROLS = {
+    98: {  # Studio Equalizer
+        "low_gain": 42, "low_frequency": 43, "high_gain": 44, "high_frequency": 45,
+        "mid_1_gain": 46, "mid_1_frequency": 47, "mid_1_q": 48,
+        "mid_2_gain": 49, "mid_2_frequency": 50, "mid_2_q": 51,
+        "low_cut": 67, "high_cut": 68, "volume": 6,
+    },
+    65: {"mix": 4, "rate": 20, "depth": 21},  # Vintage Chorus
+    147: {  # Dual Delay
+        "mix": 69, "to_tempo": 80, "time_1": 71, "time_2": 72,
+        "note_1": 76, "note_2": 77, "feedback_1": 93, "feedback_2": 96,
+        "low_cut": 98, "high_cut": 99,
+    },
+    178: {  # Natural Reverb
+        "mix": 69, "decay_time": 93, "predelay": 72, "high_cut": 68,
+    },
+}
+_CONTROL_ADDRESSES = {
+    f"{slot}.{type_id}.{field}": (page, controller)
+    for slot, page in EFFECT_PAGES.items()
+    for type_id, controls in EFFECT_CONTROLS.items()
+    for field, controller in controls.items()
+}
+_PARAMETERS = {**AMP_PARAMETERS, **CABINET_PARAMETERS, **EFFECT_PARAMETERS, **_CONTROL_ADDRESSES}
 
 
 def parameter_request(key: str, raw: int | None = None) -> bytes:
