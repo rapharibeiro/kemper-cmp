@@ -80,7 +80,7 @@ uv run --extra midi python -m kemper_cmp amp-snapshot --extended \
   --input "Profiler" --output "Profiler" --timeout 1
 ```
 
-The ten additional fields await hardware verification. Compare their
+All 18 rendered values matched Rig Manager in one reported Player Level III capture. Compare their
 display strings with the Advanced amplifier view, including units and
 model names. A displayed setting may be inactive for the current model.
 The CLI preserves the returned strings without inferring model labels
@@ -98,3 +98,23 @@ The timeout applies per reply (up to 18 requests by default or 38 with `--extend
 list p. 17, single parameter request p. 36 and rendered string p. 39.
 The CLI sends only read requests (43, 41 and 7C hex). Rendering passes
 the measured value back to the device for formatting without applying it.
+
+### Read the cabinet
+
+Use the same dedicated USB connection and exact MIDI port names as above.
+Keep the rig stable and compare the result with the Cabinet panel.
+
+```sh
+uv run --extra midi python -m kemper_cmp cabinet-snapshot \
+  --input "Profiler" --output "Profiler" --timeout 1
+```
+
+The experimental command reads the eight controls on address page 12
+of the [OS 11 protocol reference](docs/rig-name.md#protocol-evidence), p. 18.
+Find enabled state, High Shift, Low Shift, Character, Pure Cabinet, Kone
+Imprint, Low Cut and High Cut under `rig.cabinet`. Kone Imprint is a
+speaker selection, separate from the cabinet profile name.
+
+The same partial-result rules apply as for amplifier snapshots. A disabled
+cabinet can still have stored values. Check the enabled state and compare
+available fields with Rig Manager. Hardware confirmation is pending.
